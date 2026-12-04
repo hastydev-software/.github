@@ -86,7 +86,7 @@ on:
 
 jobs:
   build-and-deploy:
-    uses: hastydev-software/.github/.github/workflows/docker-build-deploy.yml@main
+    uses: hastydev-software/.github/.github/workflows/docker-build-deploy.yml@SHA_COMPLETO_DO_WORKFLOW
     with:
       # Nome da imagem no Harbor
       image_name: library/seu-projeto
@@ -117,6 +117,8 @@ Os seguintes secrets devem ser configurados no repositório que utiliza os workf
 - `HARBOR_USERNAME` - Usuário do Harbor
 - `HARBOR_PASSWORD` - Senha do Harbor
 - `KUBERNETES_REPO_TOKEN` - Token do GitHub com acesso ao repositório de Kubernetes
+- `NPM_REGISTRY_TOKEN` - Token de leitura do registry npm privado, quando a imagem usa pacotes privados
+- Chamadas com Vault via OIDC precisam declarar `id-token: write` nas permissões do job chamador.
 
 ##  Requisitos do Projeto
 
@@ -134,7 +136,10 @@ Para que os workflows funcionem corretamente, seu projeto deve ter:
 - Mesmos requisitos do E2E Tests
 
 ### Para Docker Build & Auto Deploy:
-- `Dockerfile` na raiz do projeto
+- `docker/Dockerfile`. Quando houver dependências do registry npm privado, monte o
+  secret `npmrc` somente na etapa de instalação. Por exemplo,
+  `RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true npm ci`.
+  Mantenha a configuração de projeto no `.npmrc` do contexto sem credenciais.
 - `package.json` com campo `version` (ex: `"version": "1.0.0"`)
 - Manifest Kubernetes criado no repositório `hastydev-kubernetes`
 - Argo CD Application configurado para monitorar o manifest
@@ -184,6 +189,8 @@ runs-on: [self-hosted, linux]
 - Issues são criadas automaticamente quando métricas do Lighthouse falham
 - Ambos workflows usam cache para otimizar o tempo de execução
 - O workflow de Docker Build & Auto Deploy:
+  - Fixe a referência `uses` no SHA completo de um commit revisado deste repositório
+  - Usa o escopo de cache `docker-build-v2` com `mode=min`
   - Deploy automático para `staging` quando há push na branch `staging`
   - Deploy automático para `production` quando há push na branch `main` ou `master`
   - Cada deploy gera um commit automático no repositório de Kubernetes
